@@ -28,8 +28,8 @@ run "tc01_tc03_cau_hinh_vpc_va_subnet" {
   }
 
   assert {
-    condition     = aws_subnet.cong_khai.map_public_ip_on_launch
-    error_message = "TC02: public subnet phai tu gan IP public"
+    condition     = aws_subnet.cong_khai.cidr_block == "10.0.1.0/24" && !aws_subnet.cong_khai.map_public_ip_on_launch
+    error_message = "TC02: public subnet phai co CIDR 10.0.1.0/24 va khong tu gan IP public cho moi may (CKV_AWS_130)"
   }
 
   assert {

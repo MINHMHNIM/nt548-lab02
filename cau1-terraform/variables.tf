@@ -7,7 +7,13 @@ variable "region" {
 variable "ten_du_an" {
   description = "Tien to dat ten cho moi tai nguyen"
   type        = string
-  default     = "nt548-lab01"
+  default     = "nt548-lab02-tf"
+}
+
+variable "availability_zone" {
+  description = "Availability Zone dat ca hai subnet"
+  type        = string
+  default     = "us-east-1a"
 }
 
 variable "vpc_cidr" {
@@ -29,7 +35,7 @@ variable "private_subnet_cidr" {
 }
 
 variable "my_ip_cidr" {
-  description = "IP duoc phep SSH vao bastion, dang x.x.x.x/32 (khai bao trong terraform.tfvars)"
+  description = "IP duoc phep SSH vao bastion, dang x.x.x.x/32 (terraform.tfvars hoac bien TF_VAR_my_ip_cidr)"
   type        = string
 }
 

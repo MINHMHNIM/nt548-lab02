@@ -20,6 +20,8 @@ resource "aws_instance" "cong_khai" {
   vpc_security_group_ids      = [var.public_sg_id]
   key_name                    = var.key_name
   iam_instance_profile        = var.iam_instance_profile
+  monitoring                  = true
+  ebs_optimized               = true
   associate_public_ip_address = true
 
   metadata_options {
@@ -44,6 +46,8 @@ resource "aws_instance" "rieng_tu" {
   vpc_security_group_ids      = [var.private_sg_id]
   key_name                    = var.key_name
   iam_instance_profile        = var.iam_instance_profile
+  monitoring                  = true
+  ebs_optimized               = true
   associate_public_ip_address = false
 
   metadata_options {

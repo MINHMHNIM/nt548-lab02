@@ -12,7 +12,7 @@ resource "aws_subnet" "cong_khai" {
   vpc_id                  = aws_vpc.chinh.id
   cidr_block              = var.public_subnet_cidr
   availability_zone       = var.az
-  map_public_ip_on_launch = true
+  map_public_ip_on_launch = false
 
   tags = {
     Name = "${var.ten_du_an}-public-subnet"
@@ -45,3 +45,4 @@ resource "aws_default_security_group" "mac_dinh" {
     Name = "${var.ten_du_an}-default-sg-khoa"
   }
 }
+

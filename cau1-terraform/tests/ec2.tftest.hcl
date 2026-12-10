@@ -66,4 +66,14 @@ run "tc10_tc11_ec2" {
     condition     = aws_instance.cong_khai.root_block_device[0].encrypted && aws_instance.rieng_tu.root_block_device[0].encrypted
     error_message = "O dia cua hai may phai duoc ma hoa"
   }
+
+  assert {
+    condition     = aws_instance.cong_khai.monitoring && aws_instance.rieng_tu.monitoring
+    error_message = "Hai may phai bat detailed monitoring (CKV_AWS_126)"
+  }
+
+  assert {
+    condition     = aws_instance.cong_khai.ebs_optimized && aws_instance.rieng_tu.ebs_optimized
+    error_message = "Hai may phai bat EBS optimized (CKV_AWS_135)"
+  }
 }

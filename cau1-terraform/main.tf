@@ -1,7 +1,3 @@
-data "aws_availability_zones" "kha_dung" {
-  state = "available"
-}
-
 module "vpc" {
   source = "./modules/vpc"
 
@@ -9,7 +5,7 @@ module "vpc" {
   vpc_cidr            = var.vpc_cidr
   public_subnet_cidr  = var.public_subnet_cidr
   private_subnet_cidr = var.private_subnet_cidr
-  az                  = data.aws_availability_zones.kha_dung.names[0]
+  az                  = var.availability_zone
 }
 
 module "nat_gateway" {
