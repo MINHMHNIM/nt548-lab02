@@ -1,0 +1,242 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  NT548 BTTH02 Cau 2 - CodeCommit + CodeBuild (cfn-lint, Taskcat) + CodePipeline
+  tu dong kiem tra va trien khai ha tang CloudFormation cua Bai thuc hanh 01.
+
+Parameters:
+  TenRepo:
+    Type: String
+    Description: Ten repo CodeCommit chua ma nguon
+    Default: nt548-lab02
+  NhanhNguon:
+    Type: String
+    Description: Nhanh kich hoat pipeline
+    Default: main
+  TenStackHaTang:
+    Type: String
+    Description: Ten stack ha tang ma pipeline trien khai
+    Default: nt548-lab02-cfn
+  MyIpCidr:
+    Type: String
+    Description: IP duoc phep SSH vao bastion, dang x.x.x.x/32
+    AllowedPattern: ^(\d{1,3}\.){3}\d{1,3}/\d{1,2}$
+    ConstraintDescription: Phai la CIDR hop le, vi du 113.161.45.20/32
+  TenRoleLab:
+    Type: String
+    Description: IAM role co san cua Learner Lab dung cho CodeBuild, CodePipeline, CloudFormation va EventBridge
+    Default: LabRole
+  ChayTaskcat:
+    Type: String
+    Description: true = CodeBuild chay taskcat (tao stack that de kiem thu roi xoa)
+    AllowedValues:
+      - "true"
+      - "false"
+    Default: "true"
+  TuDongKichHoat:
+    Type: String
+    Description: true = tao EventBridge rule de pipeline tu chay khi co commit moi
+    AllowedValues:
+      - "true"
+      - "false"
+    Default: "true"
+
+Rules:
+  KhongMoSshChoCaInternet:
+    Assertions:
+      - Assert: !Not [!Equals [!Ref MyIpCidr, 0.0.0.0/0]]
+        AssertDescription: MyIpCidr khong duoc la 0.0.0.0/0
+
+Conditions:
+  CoTuDongKichHoat: !Equals [!Ref TuDongKichHoat, "true"]
+
+Resources:
+  KhoMaNguon:
+    Type: AWS::CodeCommit::Repository
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      RepositoryName: !Ref TenRepo
+      RepositoryDescription: NT548 BTTH02 - ma nguon cho CodePipeline
+
+  BucketArtifact:
+    Type: AWS::S3::Bucket
+    Properties:
+      VersioningConfiguration:
+        Status: Enabled
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+      LifecycleConfiguration:
+        Rules:
+          - Id: xoa-artifact-cu
+            Status: Enabled
+            ExpirationInDays: 30
+            NoncurrentVersionExpiration:
+              NoncurrentDays: 7
+            AbortIncompleteMultipartUpload:
+              DaysAfterInitiation: 1
+      Tags:
+        - Key: Name
+          Value: !Sub ${AWS::StackName}-artifact
+
+  ChinhSachBucketArtifact:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref BucketArtifact
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: ChiChoPhepHttps
+            Effect: Deny
+            Principal: "*"
+            Action: s3:*
+            Resource:
+              - !GetAtt BucketArtifact.Arn
+              - !Sub ${BucketArtifact.Arn}/*
+            Condition:
+              Bool:
+                aws:SecureTransport: "false"
+
+  NhatKyBuild:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /codebuild/${AWS::StackName}
+      RetentionInDays: 14
+
+  DuAnBuild:
+    Type: AWS::CodeBuild::Project
+    Properties:
+      Name: !Sub ${AWS::StackName}-kiem-tra
+      Description: cfn-lint, aws cloudformation package va taskcat cho ha tang Lab 1
+      ServiceRole: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/${TenRoleLab}
+      TimeoutInMinutes: 60
+      Artifacts:
+        Type: CODEPIPELINE
+      Source:
+        Type: CODEPIPELINE
+        BuildSpec: cau2-cloudformation/buildspec.yml
+      Environment:
+        Type: LINUX_CONTAINER
+        ComputeType: BUILD_GENERAL1_SMALL
+        Image: aws/codebuild/standard:7.0
+        EnvironmentVariables:
+          - Name: ARTIFACT_BUCKET
+            Value: !Ref BucketArtifact
+          - Name: CHAY_TASKCAT
+            Value: !Ref ChayTaskcat
+      LogsConfig:
+        CloudWatchLogs:
+          Status: ENABLED
+          GroupName: !Ref NhatKyBuild
+
+  DuongOng:
+    Type: AWS::CodePipeline::Pipeline
+    DependsOn: ChinhSachBucketArtifact
+    Properties:
+      Name: !Ref AWS::StackName
+      PipelineType: V2
+      RoleArn: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/${TenRoleLab}
+      ArtifactStore:
+        Type: S3
+        Location: !Ref BucketArtifact
+      Stages:
+        - Name: Nguon
+          Actions:
+            - Name: CodeCommit
+              ActionTypeId:
+                Category: Source
+                Owner: AWS
+                Provider: CodeCommit
+                Version: "1"
+              Configuration:
+                RepositoryName: !GetAtt KhoMaNguon.Name
+                BranchName: !Ref NhanhNguon
+                PollForSourceChanges: false
+                OutputArtifactFormat: CODE_ZIP
+              OutputArtifacts:
+                - Name: MaNguon
+        - Name: KiemTra
+          Actions:
+            - Name: CfnLintPackageTaskcat
+              ActionTypeId:
+                Category: Build
+                Owner: AWS
+                Provider: CodeBuild
+                Version: "1"
+              Configuration:
+                ProjectName: !Ref DuAnBuild
+              InputArtifacts:
+                - Name: MaNguon
+              OutputArtifacts:
+                - Name: KetQuaBuild
+        - Name: TrienKhai
+          Actions:
+            - Name: CloudFormation
+              ActionTypeId:
+                Category: Deploy
+                Owner: AWS
+                Provider: CloudFormation
+                Version: "1"
+              Configuration:
+                ActionMode: CREATE_UPDATE
+                StackName: !Ref TenStackHaTang
+                TemplatePath: KetQuaBuild::build/main.packaged.yaml
+                Capabilities: CAPABILITY_IAM,CAPABILITY_AUTO_EXPAND
+                RoleArn: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/${TenRoleLab}
+                ParameterOverrides: !Sub '{"MyIpCidr": "${MyIpCidr}", "TenDuAn": "${TenStackHaTang}"}'
+              InputArtifacts:
+                - Name: KetQuaBuild
+
+  QuyTacKichHoat:
+    Type: AWS::Events::Rule
+    Condition: CoTuDongKichHoat
+    Properties:
+      Description: Chay pipeline khi co commit moi tren nhanh nguon cua CodeCommit
+      EventPattern:
+        source:
+          - aws.codecommit
+        detail-type:
+          - CodeCommit Repository State Change
+        resources:
+          - !GetAtt KhoMaNguon.Arn
+        detail:
+          event:
+            - referenceCreated
+            - referenceUpdated
+          referenceType:
+            - branch
+          referenceName:
+            - !Ref NhanhNguon
+      Targets:
+        - Id: kich-hoat-pipeline
+          Arn: !Sub arn:${AWS::Partition}:codepipeline:${AWS::Region}:${AWS::AccountId}:${DuongOng}
+          RoleArn: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/${TenRoleLab}
+
+Outputs:
+  TenRepo:
+    Description: Ten repo CodeCommit
+    Value: !GetAtt KhoMaNguon.Name
+  CloneUrlHttp:
+    Description: Dia chi HTTPS de push ma nguon len CodeCommit
+    Value: !GetAtt KhoMaNguon.CloneUrlHttp
+  TenPipeline:
+    Description: Ten CodePipeline
+    Value: !Ref DuongOng
+  DuAnCodeBuild:
+    Description: Ten du an CodeBuild
+    Value: !Ref DuAnBuild
+  BucketArtifact:
+    Description: S3 bucket chua artifact cua pipeline
+    Value: !Ref BucketArtifact
+  TenStackHaTang:
+    Description: Stack ha tang ma pipeline trien khai
+    Value: !Ref TenStackHaTang
