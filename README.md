@@ -242,7 +242,7 @@ Một cửa hàng nhỏ gồm 3 microservices, mỗi dịch vụ là một image
 | --- | --- | --- |
 | `san-pham` | Python 3.12, FastAPI | Danh sách sản phẩm, tồn kho |
 | `don-hang` | Python 3.12, FastAPI | Tạo đơn hàng; gọi `san-pham` để kiểm tra sản phẩm, tồn kho và tính tiền |
-| `cong-vao` | nginx (unprivileged) | Cổng vào duy nhất: phục vụ trang web và chuyển `/san-pham`, `/don-hang` tới dịch vụ tương ứng |
+| `cong-vao` | nginx trên Alpine 3.24, chạy bằng user 10001 | Cổng vào duy nhất: phục vụ trang web và chuyển `/san-pham`, `/don-hang` tới dịch vụ tương ứng |
 
 Unit test: 6 test cho `san-pham`, 7 test cho `don-hang`, độ phủ 100%.
 
