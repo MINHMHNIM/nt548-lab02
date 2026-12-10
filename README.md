@@ -236,4 +236,105 @@ Script xoá stack hạ tầng, làm rỗng bucket artifact, xoá stack pipeline 
 
 ## Câu 3: Jenkins + SonarQube + microservices
 
-_Đang cập nhật._
+### Ứng dụng
+
+Một cửa hàng nhỏ gồm 3 microservices, mỗi dịch vụ là một image Docker riêng:
+
+| Dịch vụ | Công nghệ | Vai trò |
+| --- | --- | --- |
+| `san-pham` | Python 3.12, FastAPI | Danh sách sản phẩm, tồn kho |
+| `don-hang` | Python 3.12, FastAPI | Tạo đơn hàng; gọi `san-pham` để kiểm tra sản phẩm, tồn kho và tính tiền |
+| `cong-vao` | nginx (unprivileged) | Cổng vào duy nhất: phục vụ trang web và chuyển `/san-pham`, `/don-hang` tới dịch vụ tương ứng |
+
+Unit test: 6 test cho `san-pham`, 7 test cho `don-hang`, độ phủ 100%.
+
+### Hạ tầng
+
+Một máy EC2 `t3.large` (Ubuntu 24.04) trong Learner Lab, tạo bằng Terraform (`ha-tang/`). Script `ha-tang/cai_dat.sh` chạy tự động khi máy khởi động lần đầu:
+
+| Thành phần | Chạy ở đâu | Cổng |
+| --- | --- | --- |
+| Jenkins (cấu hình bằng JCasC, job tạo sẵn) | Docker, mạng host | 8080 |
+| SonarQube Community Build | Docker | 9000 |
+| Docker registry nội bộ | Docker, chỉ nghe `127.0.0.1` | 5000 |
+| Kubernetes (k3s, 1 node) | systemd | 6443 (nội bộ) |
+| Ứng dụng (NodePort) | k3s | 30080 |
+
+Security Group chỉ mở 22, 8080, 9000, 30080 cho IP của quản trị viên.
+
+### Pipeline Jenkins
+
+```mermaid
+flowchart LR
+  A[push GitHub] -->|poll 2 phút| B[Chuan bi]
+  B --> C[Unit test<br/>song song 2 dịch vụ]
+  C --> D[SonarQube<br/>+ Quality Gate]
+  D --> E[Build 3 image]
+  E --> F[Trivy<br/>image + mã nguồn]
+  F --> G[Push registry]
+  G --> H[Deploy k3s<br/>rollout status]
+  H --> I[Kiểm thử sau<br/>triển khai]
+```
+
+| Stage | Làm gì | Dừng pipeline khi |
+| --- | --- | --- |
+| Unit test | `pytest` trong container `python:3.12-slim`, xuất JUnit và coverage | Có test trượt |
+| SonarQube + Quality Gate | `sonar-scanner` gửi mã nguồn và coverage lên SonarQube, chờ Quality Gate | Quality Gate đỏ |
+| Build Docker image | Build `san-pham`, `don-hang`, `cong-vao`, tag `<số build>-<commit>` | Build lỗi |
+| Trivy | Quét lỗ hổng 3 image; quét thư viện Python, secret, Dockerfile và manifest Kubernetes | Image có lỗ hổng CRITICAL đã có bản vá; mã nguồn có lỗi HIGH/CRITICAL |
+| Deploy | `kubectl apply` với tag mới, chờ `rollout status` | Pod không lên trong 3 phút |
+| Kiểm thử sau triển khai | Gọi 7 API qua NodePort 30080 | Mã HTTP sai |
+
+Báo cáo Trivy được lưu thành artifact của mỗi lần build.
+
+### Bảo mật
+
+- Container chạy non-root (UID 10001), root filesystem chỉ đọc, bỏ hết Linux capabilities, không cho leo quyền.
+- Namespace `nt548` bật Pod Security Standard mức `restricted`.
+- NetworkPolicy chặn mặc định; chỉ `cong-vao` nhận kết nối từ ngoài, `san-pham` chỉ nhận từ `cong-vao` và `don-hang`, `don-hang` chỉ nhận từ `cong-vao`.
+- Mật khẩu Jenkins, SonarQube và token được sinh ngẫu nhiên khi cài đặt, lưu trong `/etc/nt548/thong-tin.txt` (chỉ root đọc được), không có trong mã nguồn.
+- Checkov quét manifest Kubernetes, Dockerfile và Terraform đều không lỗi.
+
+### Chạy
+
+Repo phải ở chế độ **public** trên GitHub để Jenkins tải mã nguồn mà không cần khoá.
+
+```powershell
+cd $HOME\Documents\nt548-lab02\cau3-microservices\ha-tang
+$ip = (curl.exe -s https://checkip.amazonaws.com).Trim()
+"my_ip_cidr = `"$ip/32`"" | Set-Content terraform.tfvars -Encoding ascii
+terraform init
+terraform apply
+```
+
+Máy cần khoảng 10–15 phút để cài Docker, k3s, SonarQube và Jenkins. Theo dõi và lấy tài khoản:
+
+```powershell
+ssh -i $HOME\.ssh\labsuser.pem ubuntu@<public_ip> "sudo tail -n 30 /var/log/nt548-cai-dat.log"
+ssh -i $HOME\.ssh\labsuser.pem ubuntu@<public_ip> "sudo cat /etc/nt548/thong-tin.txt"
+```
+
+Sau đó:
+
+1. Mở Jenkins (`terraform output jenkins_url`), đăng nhập `admin`. Job `nt548-microservices` đã có sẵn và tự chạy lần đầu trong vòng 2 phút.
+2. Mở SonarQube (`terraform output sonarqube_url`) để xem kết quả phân tích dự án `nt548-microservices`.
+3. Mở ứng dụng (`terraform output ung_dung_url`), bấm **Mua 1** để tạo đơn hàng.
+4. Demo CI/CD: sửa mã (ví dụ thêm sản phẩm trong `services/san-pham/app/main.py` kèm test), push lên GitHub; Jenkins tự chạy và triển khai bản mới.
+
+Khi Learner Lab hết phiên, máy EC2 dừng; lần Start Lab sau máy chạy lại, mọi dịch vụ tự khởi động nhưng **IP public đổi**. Chạy `terraform apply -refresh-only` để xem IP mới. Nếu IP nhà bạn đổi, chạy lại `terraform apply` với IP mới.
+
+### Dọn tài nguyên
+
+```powershell
+terraform destroy
+```
+
+### Chạy thử trên máy local
+
+```powershell
+cd cau3-microservices\services\san-pham
+pip install -r requirements.txt -r requirements-test.txt
+pytest
+```
+
+Nếu có Docker Desktop: `docker compose up --build` trong `cau3-microservices`, rồi mở `http://localhost:8088`.
