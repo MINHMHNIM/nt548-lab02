@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>NT548 Lab 2 - Cửa hàng microservices</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 860px; margin: 32px auto; padding: 0 16px; color: #1f2933; }
+    h1 { font-size: 1.5rem; }
+    table { border-collapse: collapse; width: 100%; margin: 12px 0 24px; }
+    th, td { border-bottom: 1px solid #d9e2ec; padding: 8px; text-align: left; }
+    button { padding: 4px 10px; cursor: pointer; }
+    #thong-bao { min-height: 1.5em; font-weight: 600; }
+    code { background: #f0f4f8; padding: 1px 4px; }
+  </style>
+</head>
+<body>
+  <h1>Cửa hàng demo: 3 microservices trên Kubernetes</h1>
+  <p>Trang này do <code>cong-vao</code> (nginx) phục vụ. Danh sách sản phẩm lấy từ <code>san-pham</code>, đơn hàng do <code>don-hang</code> xử lý.</p>
+  <h2>Sản phẩm</h2>
+  <table id="bang-san-pham"><thead><tr><th>Mã</th><th>Tên</th><th>Giá (VNĐ)</th><th>Tồn kho</th><th></th></tr></thead><tbody></tbody></table>
+  <p id="thong-bao"></p>
+  <h2>Đơn hàng</h2>
+  <table id="bang-don-hang"><thead><tr><th>Mã đơn</th><th>Sản phẩm</th><th>Số lượng</th><th>Tổng tiền (VNĐ)</th></tr></thead><tbody></tbody></table>
+  <script>
+    const dinhDang = new Intl.NumberFormat("vi-VN");
+
+    function oBang(noiDung) {
+      const o = document.createElement("td");
+      o.textContent = noiDung;
+      return o;
+    }
+
+    async function taiSanPham() {
+      const phanHoi = await fetch("/san-pham");
+      const danhSach = await phanHoi.json();
+      const than = document.querySelector("#bang-san-pham tbody");
+      than.replaceChildren();
+      for (const sp of danhSach) {
+        const dong = document.createElement("tr");
+        dong.append(oBang(sp.ma), oBang(sp.ten), oBang(dinhDang.format(sp.gia)), oBang(sp.ton_kho));
+        const nut = document.createElement("button");
+        nut.textContent = "Mua 1";
+        nut.addEventListener("click", () => datHang(sp.ma));
+        const oNut = document.createElement("td");
+        oNut.append(nut);
+        dong.append(oNut);
+        than.append(dong);
+      }
+    }
+
+    async function taiDonHang() {
+      const phanHoi = await fetch("/don-hang");
+      const danhSach = await phanHoi.json();
+      const than = document.querySelector("#bang-don-hang tbody");
+      than.replaceChildren();
+      for (const dh of danhSach) {
+        const dong = document.createElement("tr");
+        dong.append(oBang(dh.ma_don), oBang(dh.ten_san_pham), oBang(dh.so_luong), oBang(dinhDang.format(dh.tong_tien)));
+        than.append(dong);
+      }
+    }
+
+    async function datHang(ma) {
+      const phanHoi = await fetch("/don-hang", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ma_san_pham: ma, so_luong: 1 })
+      });
+      const duLieu = await phanHoi.json();
+      document.getElementById("thong-bao").textContent =
+        phanHoi.ok ? "Đã tạo đơn hàng số " + duLieu.ma_don : "Không đặt được: " + duLieu.detail;
+      await taiDonHang();
+    }
+
+    taiSanPham();
+    taiDonHang();
+  </script>
+</body>
+</html>
