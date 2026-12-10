@@ -46,3 +46,23 @@ resource "aws_default_security_group" "mac_dinh" {
   }
 }
 
+resource "aws_flow_log" "vpc" {
+  count = var.bat_flow_log ? 1 : 0
+
+  vpc_id                   = aws_vpc.chinh.id
+  traffic_type             = "ALL"
+  log_destination_type     = "s3"
+  log_destination          = var.flow_log_bucket_arn
+  max_aggregation_interval = 600
+
+  tags = {
+    Name = "${var.ten_du_an}-flow-log"
+  }
+
+  lifecycle {
+    precondition {
+      condition     = var.flow_log_bucket_arn != null
+      error_message = "Can truyen flow_log_bucket_arn khi bat_flow_log = true."
+    }
+  }
+}

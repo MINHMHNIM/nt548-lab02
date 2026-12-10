@@ -27,3 +27,15 @@ variable "az" {
   description = "Availability Zone dat ca hai subnet"
   type        = string
 }
+
+variable "bat_flow_log" {
+  description = "Bat VPC Flow Logs ghi vao S3 hay khong"
+  type        = bool
+  default     = false
+}
+
+variable "flow_log_bucket_arn" {
+  description = "ARN cua S3 bucket nhan VPC Flow Logs, bat buoc khi bat_flow_log = true"
+  type        = string
+  default     = null
+}

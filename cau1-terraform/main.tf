@@ -1,3 +1,10 @@
+module "flow_logs" {
+  source = "./modules/flow_logs"
+
+  ten_du_an       = var.ten_du_an
+  so_ngay_giu_log = var.so_ngay_giu_flow_log
+}
+
 module "vpc" {
   source = "./modules/vpc"
 
@@ -6,6 +13,8 @@ module "vpc" {
   public_subnet_cidr  = var.public_subnet_cidr
   private_subnet_cidr = var.private_subnet_cidr
   az                  = var.availability_zone
+  bat_flow_log        = true
+  flow_log_bucket_arn = module.flow_logs.bucket_arn
 }
 
 module "nat_gateway" {

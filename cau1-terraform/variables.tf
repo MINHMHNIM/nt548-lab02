@@ -56,3 +56,9 @@ variable "iam_instance_profile" {
   type        = string
   default     = "LabInstanceProfile"
 }
+
+variable "so_ngay_giu_flow_log" {
+  description = "So ngay giu VPC Flow Logs trong S3 truoc khi tu xoa"
+  type        = number
+  default     = 30
+}

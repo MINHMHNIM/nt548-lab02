@@ -80,3 +80,13 @@ output "ssh_config" {
       StrictHostKeyChecking accept-new
   EOT
 }
+
+output "flow_log_id" {
+  description = "ID cua VPC Flow Log"
+  value       = module.vpc.flow_log_id
+}
+
+output "flow_log_bucket" {
+  description = "S3 bucket chua VPC Flow Logs"
+  value       = module.flow_logs.bucket_name
+}
