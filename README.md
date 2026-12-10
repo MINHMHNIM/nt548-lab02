@@ -53,7 +53,7 @@ State Terraform nằm trong bucket S3 `nt548-lab02-tfstate-<account-id>`. Bucket
 | CKV_AWS_126 | EC2 chưa bật detailed monitoring | `monitoring = true` |
 | CKV_AWS_135 | EC2 chưa bật EBS optimized | `ebs_optimized = true` |
 | CKV_AWS_130 | Public subnet tự gán IP public cho mọi máy | Tắt `map_public_ip_on_launch`; chỉ bastion được gán IP public (`associate_public_ip_address = true`) |
-| CKV2_AWS_11 | VPC chưa bật Flow Logs | Thêm module `flow_logs` (S3 bucket chặn public, mã hoá, versioning, lifecycle, chỉ cho HTTPS) và `aws_flow_log` trong module `vpc` |
+| CKV2_AWS_11 | VPC chưa bật Flow Logs | Thêm `aws_flow_log` trong module `vpc`, ghi vào S3; module `flow_logs` cấu hình bucket: chặn public, tắt ACL, mã hoá, tự xoá log cũ, chỉ cho HTTPS |
 
 Các check được **bỏ qua có lý do** (ghi bằng `#checkov:skip` ngay trong resource, Checkov in ra mục *Skipped* kèm lý do):
 
@@ -62,12 +62,10 @@ Các check được **bỏ qua có lý do** (ghi bằng `#checkov:skip` ngay tro
 | CKV_AWS_88 | `aws_instance.cong_khai` | Bastion bắt buộc có IP public để quản trị viên SSH vào (yêu cầu đề bài) |
 | CKV_AWS_24 | `aws_vpc_security_group_ingress_rule.rieng_tu_ssh_tu_bastion` | Báo nhầm: rule dùng `referenced_security_group_id`, Checkov chỉ đọc `cidr_ipv4` nên tưởng là mở `0.0.0.0/0` |
 | CKV2_AWS_5 | 2 Security Group | SG được gắn vào EC2 ở module `ec2`; Checkov không nối được tham chiếu giữa hai module |
-| CKV_AWS_18 | Bucket flow log | Đây là bucket đích chứa log; bật access logging cho nó cần thêm một bucket log khác |
-| CKV_AWS_144 | Bucket flow log | Bài lab chỉ dùng một region |
-| CKV_AWS_145 | Bucket flow log | Đã mã hoá SSE-S3 (AES256); KMS key riêng tốn phí và Learner Lab hạn chế quyền KMS |
-| CKV2_AWS_62 | Bucket flow log | Không có hệ thống nào cần nhận sự kiện khi log mới được ghi |
 
-Kết quả Checkov hiện tại: **89 passed, 0 failed, 8 skipped**.
+Kết quả Checkov hiện tại: **82 passed, 0 failed, 4 skipped**.
+
+**Giới hạn của Learner Lab với S3:** tài khoản Learner Lab có Service Control Policy cấm `s3:GetBucketObjectLockConfiguration`, mà Terraform luôn gọi quyền này khi tạo `aws_s3_bucket`. Vì vậy bucket Flow Logs (`<ten_du_an>-flow-logs-<account-id>`) được tạo trước bằng AWS CLI (`scripts/chuan_bi_bucket_flow_log.sh`, workflow tự chạy), còn Terraform chỉ cấu hình bảo mật cho bucket. Flow Logs cũng không ghi được vào CloudWatch Logs vì `LabRole` không cho dịch vụ `vpc-flow-logs.amazonaws.com` sử dụng. Job `huy` xoá luôn bucket Flow Logs sau `terraform destroy`.
 
 ### Thiết lập lần đầu
 

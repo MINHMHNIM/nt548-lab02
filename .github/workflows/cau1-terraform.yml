@@ -169,6 +169,7 @@ jobs:
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
           dung-backend: "false"
+          ten-du-an-flow-log: nt548-test
 
       - name: terraform test
         run: |
@@ -179,6 +180,10 @@ jobs:
             grep -E "run \"|tftest.hcl\.\.\. (pass|fail)|^Success|^Failure" test.txt || true
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Xoa bucket Flow Logs dung cho test
+        if: always()
+        run: bash scripts/xoa_bucket_flow_log.sh nt548-test
 
   huy:
     name: terraform destroy
@@ -205,3 +210,6 @@ jobs:
             grep -E "^Destroy complete" destroy.txt || true
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Xoa bucket Flow Logs
+        run: bash scripts/xoa_bucket_flow_log.sh nt548-lab02-tf

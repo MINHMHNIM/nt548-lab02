@@ -27,8 +27,13 @@ run "tc14_s3_luu_flow_log" {
   }
 
   assert {
-    condition     = aws_s3_bucket_versioning.flow_logs.versioning_configuration[0].status == "Enabled"
-    error_message = "TC14: bucket flow log phai bat versioning"
+    condition     = aws_s3_bucket_ownership_controls.flow_logs.rule[0].object_ownership == "BucketOwnerEnforced"
+    error_message = "TC14: bucket flow log phai tat ACL (BucketOwnerEnforced)"
+  }
+
+  assert {
+    condition     = aws_s3_bucket_lifecycle_configuration.flow_logs.rule[0].expiration[0].days == 1
+    error_message = "TC14: bucket flow log phai tu xoa log cu theo so ngay cau hinh"
   }
 
   assert {

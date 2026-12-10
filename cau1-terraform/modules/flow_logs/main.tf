@@ -4,21 +4,13 @@ data "aws_region" "hien_tai" {}
 
 data "aws_partition" "hien_tai" {}
 
-resource "aws_s3_bucket" "flow_logs" {
-  #checkov:skip=CKV_AWS_18:Day la bucket dich chua log, bat access logging cho no se can them mot bucket log khac
-  #checkov:skip=CKV_AWS_144:Bai lab chi dung mot region, khong can sao chep log sang region khac
-  #checkov:skip=CKV_AWS_145:Ma hoa SSE-S3 (AES256) la du; KMS key rieng ton phi va Learner Lab han che quyen KMS
-  #checkov:skip=CKV2_AWS_62:Khong co he thong nao can nhan su kien khi log moi duoc ghi
-  bucket        = "${var.ten_du_an}-flow-logs-${data.aws_caller_identity.hien_tai.account_id}"
-  force_destroy = true
-
-  tags = {
-    Name = "${var.ten_du_an}-flow-logs"
-  }
+locals {
+  ten_bucket = "${var.ten_du_an}-flow-logs-${data.aws_caller_identity.hien_tai.account_id}"
+  arn_bucket = "arn:${data.aws_partition.hien_tai.partition}:s3:::${local.ten_bucket}"
 }
 
 resource "aws_s3_bucket_public_access_block" "flow_logs" {
-  bucket                  = aws_s3_bucket.flow_logs.id
+  bucket                  = local.ten_bucket
   block_public_acls       = true
   block_public_policy     = true
   ignore_public_acls      = true
@@ -26,23 +18,15 @@ resource "aws_s3_bucket_public_access_block" "flow_logs" {
 }
 
 resource "aws_s3_bucket_ownership_controls" "flow_logs" {
-  bucket = aws_s3_bucket.flow_logs.id
+  bucket = local.ten_bucket
 
   rule {
     object_ownership = "BucketOwnerEnforced"
   }
 }
 
-resource "aws_s3_bucket_versioning" "flow_logs" {
-  bucket = aws_s3_bucket.flow_logs.id
-
-  versioning_configuration {
-    status = "Enabled"
-  }
-}
-
 resource "aws_s3_bucket_server_side_encryption_configuration" "flow_logs" {
-  bucket = aws_s3_bucket.flow_logs.id
+  bucket = local.ten_bucket
 
   rule {
     apply_server_side_encryption_by_default {
@@ -52,7 +36,7 @@ resource "aws_s3_bucket_server_side_encryption_configuration" "flow_logs" {
 }
 
 resource "aws_s3_bucket_lifecycle_configuration" "flow_logs" {
-  bucket = aws_s3_bucket.flow_logs.id
+  bucket = local.ten_bucket
 
   rule {
     id     = "xoa-log-cu"
@@ -62,10 +46,6 @@ resource "aws_s3_bucket_lifecycle_configuration" "flow_logs" {
 
     expiration {
       days = var.so_ngay_giu_log
-    }
-
-    noncurrent_version_expiration {
-      noncurrent_days = 1
     }
 
     abort_incomplete_multipart_upload {
@@ -79,7 +59,7 @@ data "aws_iam_policy_document" "ghi_flow_log" {
     sid       = "AWSLogDeliveryWrite"
     effect    = "Allow"
     actions   = ["s3:PutObject"]
-    resources = ["${aws_s3_bucket.flow_logs.arn}/AWSLogs/${data.aws_caller_identity.hien_tai.account_id}/*"]
+    resources = ["${local.arn_bucket}/AWSLogs/${data.aws_caller_identity.hien_tai.account_id}/*"]
 
     principals {
       type        = "Service"
@@ -103,7 +83,7 @@ data "aws_iam_policy_document" "ghi_flow_log" {
     sid       = "AWSLogDeliveryAclCheck"
     effect    = "Allow"
     actions   = ["s3:GetBucketAcl"]
-    resources = [aws_s3_bucket.flow_logs.arn]
+    resources = [local.arn_bucket]
 
     principals {
       type        = "Service"
@@ -127,7 +107,7 @@ data "aws_iam_policy_document" "ghi_flow_log" {
     sid       = "ChiChoPhepHttps"
     effect    = "Deny"
     actions   = ["s3:*"]
-    resources = [aws_s3_bucket.flow_logs.arn, "${aws_s3_bucket.flow_logs.arn}/*"]
+    resources = [local.arn_bucket, "${local.arn_bucket}/*"]
 
     principals {
       type        = "*"
@@ -143,7 +123,7 @@ data "aws_iam_policy_document" "ghi_flow_log" {
 }
 
 resource "aws_s3_bucket_policy" "flow_logs" {
-  bucket = aws_s3_bucket.flow_logs.id
+  bucket = local.ten_bucket
   policy = data.aws_iam_policy_document.ghi_flow_log.json
 
   depends_on = [aws_s3_bucket_public_access_block.flow_logs]

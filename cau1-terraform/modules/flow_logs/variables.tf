@@ -1,5 +1,5 @@
 variable "ten_du_an" {
-  description = "Tien to dat ten cho tai nguyen"
+  description = "Tien to ten bucket; bucket <ten_du_an>-flow-logs-<account-id> phai duoc tao truoc bang scripts/chuan_bi_bucket_flow_log.sh"
   type        = string
 }
 

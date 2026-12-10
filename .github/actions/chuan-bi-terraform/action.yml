@@ -26,6 +26,9 @@ inputs:
   dung-backend:
     description: "true = init voi S3 backend, false = init -backend=false"
     default: "true"
+  ten-du-an-flow-log:
+    description: Tien to bucket Flow Logs can tao truoc (Learner Lab khong cho Terraform tao S3 bucket)
+    default: nt548-lab02-tf
 
 runs:
   using: composite
@@ -51,6 +54,12 @@ runs:
           echo "::error::Khoa AWS het han hoac sai. Bam Start Lab, roi chay scripts/cap_nhat_secret_aws.ps1 de cap nhat GitHub Secrets."
           exit 1
         fi
+
+    - name: Tao bucket Flow Logs neu chua co
+      shell: bash
+      env:
+        AWS_REGION: ${{ inputs.aws-region }}
+      run: bash "${{ github.workspace }}/${{ inputs.thu-muc }}/scripts/chuan_bi_bucket_flow_log.sh" "${{ inputs.ten-du-an-flow-log }}"
 
     - name: Tao S3 backend neu chua co
       if: inputs.dung-backend == 'true'
