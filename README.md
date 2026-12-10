@@ -165,7 +165,74 @@ checkov -d . --framework terraform
 
 ## Câu 2: CloudFormation + CodeBuild + CodePipeline
 
-_Đang cập nhật._
+Hạ tầng giống Bài thực hành 01, viết bằng CloudFormation: stack gốc `templates/main.yaml` gọi 5 nested stack trong `templates/modules/`. Pipeline được dựng bằng chính CloudFormation (`pipeline/pipeline.yaml`).
+
+### Pipeline
+
+```mermaid
+flowchart LR
+  A[git push lên CodeCommit] --> B[EventBridge rule]
+  B --> C[Nguon<br/>CodeCommit]
+  C --> D[KiemTra<br/>CodeBuild]
+  D --> E[TrienKhai<br/>CloudFormation CREATE_UPDATE]
+  subgraph D1[CodeBuild - buildspec.yml]
+    direction TB
+    L[cfn-lint] --> P[aws cloudformation package] --> T[taskcat test run<br/>tạo stack thật rồi xoá]
+  end
+  D -.-> D1
+```
+
+| Bước | Dịch vụ | Làm gì |
+| --- | --- | --- |
+| Nguồn | CodeCommit | Lấy mã nguồn nhánh `main` của repo `nt548-lab02` |
+| Kích hoạt | EventBridge | Rule bắt sự kiện commit mới trên `main` và chạy pipeline |
+| Kiểm tra | CodeBuild | `cfn-lint` cho 6 template ứng dụng và template pipeline; `aws cloudformation package` đưa 5 nested stack lên S3; `taskcat test run` tạo stack thật trong `us-east-1`, chờ `CREATE_COMPLETE` rồi xoá |
+| Triển khai | CloudFormation | Tạo hoặc cập nhật stack `nt548-lab02-cfn` từ template đã đóng gói |
+
+Learner Lab không cho tạo IAM role, nên CodeBuild, CodePipeline, bước deploy CloudFormation và EventBridge đều dùng role có sẵn `LabRole`.
+
+### Chạy
+
+```powershell
+cd $HOME\Documents\nt548-lab02\cau2-cloudformation
+powershell -ExecutionPolicy Bypass -File scripts\kiem_tra_labrole.ps1
+powershell -ExecutionPolicy Bypass -File scripts\tao_pipeline.ps1
+powershell -ExecutionPolicy Bypass -File scripts\day_code_len_codecommit.ps1
+```
+
+1. `kiem_tra_labrole.ps1` kiểm tra `LabRole` có cho CodeBuild, CodePipeline, CloudFormation, EventBridge và Lambda dùng không.
+2. `tao_pipeline.ps1` tạo stack `nt548-lab02-pipeline` gồm repo CodeCommit, bucket artifact, dự án CodeBuild, CodePipeline và EventBridge rule.
+3. `day_code_len_codecommit.ps1` push nhánh `main` lên CodeCommit (dùng `aws codecommit credential-helper`, không cần cài thêm gì). Pipeline tự chạy sau khi push.
+
+Theo dõi pipeline trên console **CodePipeline → nt548-lab02-pipeline**, hoặc:
+
+```powershell
+aws codepipeline get-pipeline-state --name nt548-lab02-pipeline --query "stageStates[].[stageName,latestExecution.status]" --output table
+```
+
+Một lần chạy đầy đủ mất khoảng 20–30 phút, phần lớn là taskcat tạo và xoá stack thử.
+
+Khi pipeline xong, kiểm tra stack thật bằng 13 test case như Lab 1:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tests\kiem_tra_cfn.ps1
+```
+
+### Dọn tài nguyên
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\xoa_tat_ca.ps1
+```
+
+Script xoá stack hạ tầng, làm rỗng bucket artifact, xoá stack pipeline và bucket taskcat. Repo CodeCommit được giữ lại; thêm `-XoaRepo` nếu muốn xoá luôn.
+
+### Khi gặp lỗi
+
+| Tình huống | Cách xử lý |
+| --- | --- |
+| `LabRole` không cho `events.amazonaws.com` | Tạo pipeline với `-TuDongKichHoat false`, chạy pipeline bằng `aws codepipeline start-pipeline-execution --name nt548-lab02-pipeline` |
+| Taskcat lỗi quyền hoặc hết thời gian | Xem log CodeBuild trong CloudWatch Logs `/codebuild/nt548-lab02-pipeline`; tạm thời có thể chạy `tao_pipeline.ps1 -ChayTaskcat false` để kiểm tra phần còn lại |
+| Lambda khoá Default SG lỗi | Như Lab 1: truyền `KhoaDefaultSg=false` (TC07 sẽ trượt) |
 
 ## Câu 3: Jenkins + SonarQube + microservices
 
