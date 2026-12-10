@@ -23,3 +23,12 @@ plan.txt
 test.txt
 destroy.txt
 checkov.sarif
+__pycache__/
+*.pyc
+.pytest_cache/
+.coverage
+coverage.xml
+ket-qua-test.xml
+.scannerwork/
+cau3-microservices/bao-cao/
+cau3-microservices/jenkins/.env
