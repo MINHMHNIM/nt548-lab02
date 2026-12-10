@@ -37,6 +37,7 @@ variable "private_subnet_cidr" {
 variable "my_ip_cidr" {
   description = "IP duoc phep SSH vao bastion, dang x.x.x.x/32 (terraform.tfvars hoac bien TF_VAR_my_ip_cidr)"
   type        = string
+  sensitive   = true
 }
 
 variable "instance_type" {

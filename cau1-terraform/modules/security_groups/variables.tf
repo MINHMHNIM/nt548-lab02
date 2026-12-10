@@ -11,6 +11,7 @@ variable "vpc_id" {
 variable "my_ip_cidr" {
   description = "IP duoc phep SSH vao bastion, dang x.x.x.x/32"
   type        = string
+  sensitive   = true
 
   validation {
     condition     = can(cidrhost(var.my_ip_cidr, 0)) && var.my_ip_cidr != "0.0.0.0/0"

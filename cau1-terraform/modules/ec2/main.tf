@@ -14,6 +14,7 @@ data "aws_ami" "al2023" {
 }
 
 resource "aws_instance" "cong_khai" {
+  #checkov:skip=CKV_AWS_88:Bastion bat buoc co IP public de quan tri vien SSH vao theo de bai
   ami                         = data.aws_ami.al2023.id
   instance_type               = var.instance_type
   subnet_id                   = var.public_subnet_id
