@@ -165,6 +165,8 @@ checkov -d . --framework terraform
 
 Hạ tầng giống Bài thực hành 01, viết bằng CloudFormation: stack gốc `templates/main.yaml` gọi 5 nested stack trong `templates/modules/`. Pipeline được dựng bằng chính CloudFormation (`pipeline/pipeline.yaml`).
 
+> **Giới hạn của Learner Lab:** khi chạy thử trên tài khoản Learner Lab, CodeBuild và CodePipeline đều bị chặn. `codebuild:CreateProject` bị policy `Pvoclabs2` cấm thẳng (explicit deny); CodePipeline không được phép assume `LabRole` vì trust policy của `LabRole` không có `codepipeline.amazonaws.com`; tạo IAM role mới cũng bị từ chối. Vì vậy pipeline của câu này chỉ dựng được trên tài khoản AWS thông thường. Các template vẫn được kiểm tra bằng `cfn-lint` (không lỗi).
+
 ### Pipeline
 
 ```mermaid
@@ -187,7 +189,7 @@ flowchart LR
 | Kiểm tra | CodeBuild | `cfn-lint` cho 6 template ứng dụng và template pipeline; `aws cloudformation package` đưa 5 nested stack lên S3; `taskcat test run` tạo stack thật trong `us-east-1`, chờ `CREATE_COMPLETE` rồi xoá |
 | Triển khai | CloudFormation | Tạo hoặc cập nhật stack `nt548-lab02-cfn` từ template đã đóng gói |
 
-Learner Lab không cho tạo IAM role, nên CodeBuild, CodePipeline, bước deploy CloudFormation và EventBridge đều dùng role có sẵn `LabRole`.
+Template pipeline cho CodeBuild, CodePipeline, bước deploy CloudFormation và EventBridge dùng role có sẵn `LabRole` (Learner Lab không cho tạo IAM role).
 
 ### Chạy
 
@@ -208,7 +210,7 @@ Theo dõi pipeline trên console **CodePipeline → nt548-lab02-pipeline**, ho�
 aws codepipeline get-pipeline-state --name nt548-lab02-pipeline --query "stageStates[].[stageName,latestExecution.status]" --output table
 ```
 
-Một lần chạy đầy đủ mất khoảng 20–30 phút, phần lớn là taskcat tạo và xoá stack thử.
+Dự kiến một lần chạy đầy đủ mất khoảng 20–30 phút, phần lớn là taskcat tạo và xoá stack thử.
 
 Khi pipeline xong, kiểm tra stack thật bằng 13 test case như Lab 1:
 
@@ -316,7 +318,7 @@ Sau đó:
 
 1. Mở Jenkins (`terraform output jenkins_url`), đăng nhập `admin`. Job `nt548-microservices` đã có sẵn và tự chạy lần đầu trong vòng 2 phút.
 2. Mở SonarQube (`terraform output sonarqube_url`) để xem kết quả phân tích dự án `nt548-microservices`.
-3. Mở ứng dụng (`terraform output ung_dung_url`), bấm **Mua 1** để tạo đơn hàng.
+3. Mở ứng dụng (`terraform output ung_dung_url`), chọn số lượng rồi bấm **Đặt hàng** để tạo đơn hàng.
 4. Demo CI/CD: sửa mã (ví dụ thêm sản phẩm trong `services/san-pham/app/main.py` kèm test), push lên GitHub; Jenkins tự chạy và triển khai bản mới.
 
 Khi Learner Lab hết phiên, máy EC2 dừng; lần Start Lab sau máy chạy lại, mọi dịch vụ tự khởi động nhưng **IP public đổi**. Chạy `terraform apply -refresh-only` để xem IP mới. Nếu IP nhà bạn đổi, chạy lại `terraform apply` với IP mới.
