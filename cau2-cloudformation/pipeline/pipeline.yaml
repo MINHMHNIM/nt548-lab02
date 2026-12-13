@@ -200,6 +200,20 @@ Resources:
                   - iam:PassRole
                 Resource: !GetAtt RoleLambdaKhoaSg.Arn
 
+  ChinhSachCfnTuChuyenRole:
+    Type: AWS::IAM::Policy
+    Properties:
+      PolicyName: chuyen-role-cho-nested-stack
+      Roles:
+        - !Ref RoleCloudFormation
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: NestedStackDungChungRoleDeploy
+            Effect: Allow
+            Action: iam:PassRole
+            Resource: !GetAtt RoleCloudFormation.Arn
+
   RoleCodePipeline:
     Type: AWS::IAM::Role
     Properties:
@@ -325,7 +339,9 @@ Resources:
 
   DuongOng:
     Type: AWS::CodePipeline::Pipeline
-    DependsOn: ChinhSachBucketArtifact
+    DependsOn:
+      - ChinhSachBucketArtifact
+      - ChinhSachCfnTuChuyenRole
     Properties:
       Name: !Ref AWS::StackName
       PipelineType: V2
