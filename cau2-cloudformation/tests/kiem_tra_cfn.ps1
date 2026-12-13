@@ -1,6 +1,7 @@
 param(
     [string]$TenStack = "nt548-lab02-cfn",
-    [string]$Region = "us-east-1"
+    [string]$Region = "us-east-1",
+    [string]$KhoaSsh = (Join-Path $HOME ".ssh\labsuser.pem")
 )
 
 $script:dat = 0
@@ -72,20 +73,21 @@ KiemTra "TC09" "SG private chi nhan SSH 22 tu SG public" ((SoPhanTu $vaoPri) -eq
 
 $cauHinh = Join-Path $HOME ".ssh\nt548_lab02_cfn_config"
 $knownHosts = Join-Path $HOME ".ssh\known_hosts_nt548_lab02_cfn"
-$khoa = Join-Path $HOME ".ssh\labsuser.pem"
+$khoa = $KhoaSsh
+$khoaTrongConfig = $KhoaSsh -replace "\\", "/"
 Remove-Item $knownHosts -ErrorAction SilentlyContinue
 @"
 Host cfn-bastion
   HostName $($ra.BastionPublicIp)
   User ec2-user
-  IdentityFile ~/.ssh/labsuser.pem
+  IdentityFile "$khoaTrongConfig"
   StrictHostKeyChecking accept-new
   UserKnownHostsFile ~/.ssh/known_hosts_nt548_lab02_cfn
 
 Host cfn-private
   HostName $($ra.PrivateIp)
   User ec2-user
-  IdentityFile ~/.ssh/labsuser.pem
+  IdentityFile "$khoaTrongConfig"
   ProxyJump cfn-bastion
   StrictHostKeyChecking accept-new
   UserKnownHostsFile ~/.ssh/known_hosts_nt548_lab02_cfn

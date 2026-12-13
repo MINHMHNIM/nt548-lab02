@@ -32,6 +32,15 @@ phases:
         --output-template-file build/main.packaged.yaml
       - |
         if [ "$CHAY_TASKCAT" = "true" ]; then
+          if [ -n "$TEN_KEY_PAIR" ]; then
+            sed -i \
+              -e "s|^\( *KeyName:\).*|\1 $TEN_KEY_PAIR|" \
+              -e "s|^\( *LambdaRoleName:\).*|\1 $TEN_ROLE_LAMBDA|" \
+              -e "s|^\( *IamInstanceProfile:\).*|\1 \"\"|" \
+              .taskcat.yml
+            echo "Tham so taskcat cho tai khoan nay:"
+            cat .taskcat.yml
+          fi
           echo "== Buoc 3 - taskcat tao stack that trong us-east-1, kiem tra roi xoa =="
           taskcat test run --minimal-output
         else
