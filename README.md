@@ -166,6 +166,8 @@ checkov -d . --framework terraform
 Hạ tầng giống Bài thực hành 01, viết bằng CloudFormation: stack gốc `templates/main.yaml` gọi 5 nested stack trong `templates/modules/`. Pipeline được dựng bằng chính CloudFormation (`pipeline/pipeline.yaml`).
 
 > **Tài khoản chạy câu này:** Learner Lab chặn cả CodeBuild lẫn CodePipeline. `codebuild:CreateProject` bị policy `Pvoclabs2` cấm thẳng (explicit deny), CodePipeline không được phép assume `LabRole`, tạo IAM role mới cũng bị từ chối. Vì vậy Câu 2 được chạy trên **sandbox AWS do giảng viên cấp** (user `cloud_user`, region `us-east-1`, dữ liệu tự xoá sau 4 giờ). Sandbox này cho tạo IAM role và dùng CodeCommit, CodeBuild, CodePipeline. Kết quả: pipeline xanh cả 3 bước, 13/13 test case đạt.
+>
+> Hai script dùng để kiểm chứng quyền của từng tài khoản: `scripts\cau2_chung_minh_learner_lab.ps1` (Learner Lab: cả 4 việc bị chặn) và `scripts\kiem_tra_sandbox.ps1` (sandbox: tạo được IAM role, repo CodeCommit, dự án CodeBuild và CodePipeline; thử xong tự xoá).
 
 ### Pipeline
 
